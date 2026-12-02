@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 
 import { AppealAiCard } from "@/components/appeal-ai-card";
+import { AppealsUiGate } from "@/components/appeals-ui-gate";
 import { AppealThread } from "@/components/appeal-thread";
 import { PersonalWorkspaceHint } from "@/components/team/personal-workspace-hint";
 import { Badge } from "@/components/ui/badge";
@@ -13,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/error-state";
 import { PageLoader } from "@/components/ui/loader";
 import { apiDownload, apiFetch } from "@/lib/api";
+import { APPEALS_UI_ENABLED } from "@/lib/features";
 import { useI18n } from "@/lib/i18n/provider";
 import { useTeamPage } from "@/lib/use-team-page";
 import { formatDateTime } from "@/lib/utils";
@@ -32,7 +34,7 @@ export default function TeamAppealDetailPage() {
   const detail = useQuery({
     queryKey: ["appeals", appealId],
     queryFn: () => apiFetch<AppealDetail>(`/api/v1/appeals/${appealId}`),
-    enabled: !isPersonal,
+    enabled: APPEALS_UI_ENABLED && !isPersonal,
     refetchInterval: (query) => {
       const status = query.state.data?.ai_recommendation?.status;
       return status === "queued" || status === "running" ? 1500 : false;
@@ -78,23 +80,31 @@ export default function TeamAppealDetailPage() {
 
   if (isPersonal) {
     return (
-      <div className="space-y-6">
-        <h1 className="text-2xl font-semibold tracking-tight">{t("appeals.inboxTitle")}</h1>
-        <PersonalWorkspaceHint user={me.data} actionLabel={t("team.goTeam")} />
-      </div>
+      <AppealsUiGate>
+        <div className="space-y-6">
+          <h1 className="text-2xl font-semibold tracking-tight">{t("appeals.inboxTitle")}</h1>
+          <PersonalWorkspaceHint user={me.data} actionLabel={t("team.goTeam")} />
+        </div>
+      </AppealsUiGate>
     );
   }
 
   if (detail.isLoading) {
-    return <PageLoader label={t("appeals.loadingDetail")} />;
+    return (
+      <AppealsUiGate>
+        <PageLoader label={t("appeals.loadingDetail")} />
+      </AppealsUiGate>
+    );
   }
   if (detail.error || !detail.data) {
     return (
-      <ErrorState
-        title={t("appeals.detailError")}
-        error={detail.error ?? new Error(t("appeals.detailError"))}
-        onRetry={() => void detail.refetch()}
-      />
+      <AppealsUiGate>
+        <ErrorState
+          title={t("appeals.detailError")}
+          error={detail.error ?? new Error(t("appeals.detailError"))}
+          onRetry={() => void detail.refetch()}
+        />
+      </AppealsUiGate>
     );
   }
 
@@ -104,6 +114,7 @@ export default function TeamAppealDetailPage() {
     typeof item.system_evidence_snapshot.quote === "string" ? item.system_evidence_snapshot.quote : null;
 
   return (
+    <AppealsUiGate>
     <div className="space-y-8">
       <div>
         <Link
@@ -271,5 +282,6 @@ export default function TeamAppealDetailPage() {
         </ul>
       </section>
     </div>
+    </AppealsUiGate>
   );
 }

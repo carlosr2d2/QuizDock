@@ -17,6 +17,7 @@ import { PageLoader, Loader, ProgressBar } from "@/components/ui/loader";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { ApiError, apiDownload, apiFetch } from "@/lib/api";
+import { APPEALS_UI_ENABLED } from "@/lib/features";
 import { useI18n, useT } from "@/lib/i18n/provider";
 import { cn, formatDateTime, formatScore } from "@/lib/utils";
 import type {
@@ -87,7 +88,7 @@ function ExamPlayer() {
   const myAppeals = useQuery({
     queryKey: ["appeals", "mine"],
     queryFn: () => apiFetch<Appeal[]>("/api/v1/appeals"),
-    enabled: Boolean(result?.is_own),
+    enabled: APPEALS_UI_ENABLED && Boolean(result?.is_own),
   });
 
   const appealsByQuestion = useMemo(() => {
@@ -216,6 +217,14 @@ function ExamPlayer() {
       />
     ) : null;
 
+  const questionsEditPanel = data.can_edit_questions ? (
+    <QuestionPromptEditor examId={examId} questions={data.questions} />
+  ) : data.has_been_shared && data.can_assign ? (
+    <p className="rounded-xl border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
+      {t("exams.questionsLockedShared")}
+    </p>
+  ) : null;
+
   if (data.status === "generating") {
     const total = data.question_count || 1;
     const done = data.generated_count ?? 0;
@@ -263,6 +272,7 @@ function ExamPlayer() {
       <div className="space-y-3">
         {heading}
         {assignPanel}
+        {questionsEditPanel}
         <PageLoader label={t("exams.loadingAttempt")} />
         {openAttempt.error ? (
           <p className="text-sm text-destructive">{openAttempt.error.message}</p>
@@ -276,6 +286,7 @@ function ExamPlayer() {
       <div className="space-y-8">
         {heading}
         {assignPanel}
+        {questionsEditPanel}
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-sm text-muted-foreground">
@@ -323,7 +334,7 @@ function ExamPlayer() {
                 explanation={item.explanation}
                 locale={locale}
               />
-              {result.is_own && !item.is_correct ? (
+              {APPEALS_UI_ENABLED && result.is_own && !item.is_correct ? (
                 <AppealCta
                   attemptId={result.id}
                   questionId={item.question_id}
@@ -344,6 +355,7 @@ function ExamPlayer() {
         {heading}
         {assignPanel}
       </div>
+      {questionsEditPanel}
     <form
       className="space-y-8"
       onSubmit={(event) => {
@@ -404,6 +416,121 @@ function QuestionHeader({
       </p>
       <Badge className="shrink-0">{questionKindLabel(kind, t)}</Badge>
     </div>
+  );
+}
+
+function QuestionPromptEditor({
+  examId,
+  questions,
+}: {
+  examId: string;
+  questions: QuestionPublic[];
+}) {
+  const t = useT();
+  const queryClient = useQueryClient();
+  const [drafts, setDrafts] = useState<Record<string, string>>(() =>
+    Object.fromEntries(questions.map((item) => [item.id, item.prompt])),
+  );
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const [errorById, setErrorById] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    setDrafts(Object.fromEntries(questions.map((item) => [item.id, item.prompt])));
+  }, [questions]);
+
+  const save = useMutation({
+    mutationFn: ({ questionId, prompt }: { questionId: string; prompt: string }) =>
+      apiFetch<ExamDetail>(`/api/v1/exams/${examId}/questions/${questionId}`, {
+        method: "PATCH",
+        body: { prompt },
+      }),
+    onSuccess: async (_detail, variables) => {
+      setSavedId(variables.questionId);
+      setErrorById((current) => {
+        const next = { ...current };
+        delete next[variables.questionId];
+        return next;
+      });
+      await queryClient.invalidateQueries({ queryKey: ["exam", examId] });
+      await queryClient.invalidateQueries({ queryKey: ["exams"] });
+    },
+    onError: (error, variables) => {
+      setErrorById((current) => ({
+        ...current,
+        [variables.questionId]:
+          error instanceof ApiError ? error.message : t("exams.questionSaveError"),
+      }));
+    },
+  });
+
+  if (!questions.length) return null;
+
+  return (
+    <section className="space-y-4 rounded-xl border border-border bg-card p-5">
+      <div>
+        <h2 className="text-sm font-semibold tracking-tight">{t("exams.editQuestions")}</h2>
+        <p className="mt-1 text-sm text-muted-foreground">{t("exams.editQuestionsHint")}</p>
+      </div>
+      <ol className="space-y-4">
+        {questions.map((question, index) => {
+          const draft = drafts[question.id] ?? question.prompt;
+          const dirty = draft.trim() !== question.prompt.trim();
+          const pending = save.isPending && save.variables?.questionId === question.id;
+          return (
+            <li key={question.id} className="space-y-2">
+              <label
+                htmlFor={`question-prompt-${question.id}`}
+                className="text-xs font-medium text-muted-foreground"
+              >
+                {t("exams.questionPromptLabel", { n: index + 1 })}
+              </label>
+              <textarea
+                id={`question-prompt-${question.id}`}
+                value={draft}
+                rows={3}
+                className={cn(
+                  "w-full rounded-md border border-border bg-background px-3 py-2 text-sm text-foreground",
+                  "placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  wrapTextClass,
+                )}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setDrafts((current) => ({ ...current, [question.id]: value }));
+                  if (savedId === question.id) setSavedId(null);
+                }}
+              />
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  loading={pending}
+                  disabled={!dirty || pending || !draft.trim()}
+                  onClick={() => {
+                    const prompt = draft.trim();
+                    if (!prompt) {
+                      setErrorById((current) => ({
+                        ...current,
+                        [question.id]: t("exams.questionPromptRequired"),
+                      }));
+                      return;
+                    }
+                    save.mutate({ questionId: question.id, prompt });
+                  }}
+                >
+                  {pending ? t("exams.savingQuestion") : t("exams.saveQuestion")}
+                </Button>
+                {savedId === question.id && !dirty ? (
+                  <p className="text-xs text-accent">{t("exams.questionSaved")}</p>
+                ) : null}
+                {errorById[question.id] ? (
+                  <p className="text-xs text-destructive">{errorById[question.id]}</p>
+                ) : null}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
   );
 }
 

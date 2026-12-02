@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 
+import { AppealsUiGate } from "@/components/appeals-ui-gate";
 import { AppealThread } from "@/components/appeal-thread";
 import { ChunkPicker } from "@/components/chunk-picker";
 import { Badge } from "@/components/ui/badge";
@@ -12,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/ui/error-state";
 import { PageLoader } from "@/components/ui/loader";
 import { apiDownload, apiFetch } from "@/lib/api";
+import { APPEALS_UI_ENABLED } from "@/lib/features";
 import { useI18n } from "@/lib/i18n/provider";
 import { formatDateTime } from "@/lib/utils";
 import type { AppealDetail, DocumentChunkPreview } from "@/types/api";
@@ -28,6 +30,7 @@ export default function AppealDetailPage() {
   const detail = useQuery({
     queryKey: ["appeals", appealId],
     queryFn: () => apiFetch<AppealDetail>(`/api/v1/appeals/${appealId}`),
+    enabled: APPEALS_UI_ENABLED,
   });
 
   const canAttach =
@@ -87,15 +90,21 @@ export default function AppealDetailPage() {
   });
 
   if (detail.isLoading) {
-    return <PageLoader label={t("appeals.loadingDetail")} />;
+    return (
+      <AppealsUiGate>
+        <PageLoader label={t("appeals.loadingDetail")} />
+      </AppealsUiGate>
+    );
   }
   if (detail.error || !detail.data) {
     return (
-      <ErrorState
-        title={t("appeals.detailError")}
-        error={detail.error ?? new Error(t("appeals.detailError"))}
-        onRetry={() => void detail.refetch()}
-      />
+      <AppealsUiGate>
+        <ErrorState
+          title={t("appeals.detailError")}
+          error={detail.error ?? new Error(t("appeals.detailError"))}
+          onRetry={() => void detail.refetch()}
+        />
+      </AppealsUiGate>
     );
   }
 
@@ -104,6 +113,7 @@ export default function AppealDetailPage() {
     typeof item.system_evidence_snapshot.quote === "string" ? item.system_evidence_snapshot.quote : null;
 
   return (
+    <AppealsUiGate>
     <div className="space-y-8">
       <div>
         <Link href="/appeals" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
@@ -225,5 +235,6 @@ export default function AppealDetailPage() {
         </ul>
       </section>
     </div>
+    </AppealsUiGate>
   );
 }

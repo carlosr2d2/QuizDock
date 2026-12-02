@@ -15,6 +15,7 @@ from app.schemas.content import (
     ExamGenerateRequest,
     ExamRead,
     ExamSettingsUpdate,
+    QuestionPromptUpdate,
     FlashcardCreate,
     FlashcardDeckRead,
     FlashcardGenerateRequest,
@@ -81,6 +82,24 @@ async def update_exam_settings(
         ctx.user.id,
         ctx.role,
         payload.allow_pdf_download,
+    )
+
+
+@exams_router.patch("/{exam_id}/questions/{question_id}", response_model=ExamDetail)
+async def update_question_prompt(
+    exam_id: UUID,
+    question_id: UUID,
+    payload: QuestionPromptUpdate,
+    ctx: RequestContext = Depends(require_roles(MembershipRole.OWNER)),
+    db: AsyncSession = Depends(get_db),
+) -> ExamDetail:
+    return await ExamService(db).update_question_prompt(
+        exam_id,
+        question_id,
+        ctx.organization_id,
+        ctx.user.id,
+        ctx.role,
+        payload,
     )
 
 

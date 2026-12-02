@@ -89,6 +89,13 @@ class ExamRead(ORMModel):
     can_assign: bool = False
     allow_pdf_download: bool = False
     can_download_pdf: bool = False
+    has_been_shared: bool = False
+    can_edit_questions: bool = False
+
+    @field_validator("has_been_shared", "can_edit_questions", mode="before")
+    @classmethod
+    def _bool_flags(cls, value: object) -> bool:
+        return bool(value)
 
 
 def exam_read(
@@ -104,6 +111,7 @@ def exam_read(
     assignment_completed_count: int = 0,
     can_assign: bool = False,
     can_download_pdf: bool = False,
+    can_edit_questions: bool = False,
 ) -> ExamRead:
     payload = ExamRead.model_validate(exam)
     updates: dict = {
@@ -116,6 +124,8 @@ def exam_read(
         "assignment_completed_count": assignment_completed_count,
         "can_assign": can_assign,
         "can_download_pdf": can_download_pdf,
+        "has_been_shared": bool(getattr(exam, "has_been_shared", False)),
+        "can_edit_questions": can_edit_questions,
     }
     if document is not None:
         updates.update(
@@ -175,6 +185,10 @@ class ExamAssignRequest(BaseModel):
 
 class ExamSettingsUpdate(BaseModel):
     allow_pdf_download: bool
+
+
+class QuestionPromptUpdate(BaseModel):
+    prompt: str = Field(min_length=1, max_length=8000)
 
 
 class AttemptSubmit(BaseModel):

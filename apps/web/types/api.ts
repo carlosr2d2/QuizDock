@@ -82,6 +82,8 @@ export type Exam = {
   can_assign: boolean;
   allow_pdf_download?: boolean;
   can_download_pdf?: boolean;
+  has_been_shared?: boolean;
+  can_edit_questions?: boolean;
 };
 
 export type ExamAssignment = {

@@ -413,6 +413,17 @@ export const es = {
     memberOne: "integrante",
     memberOther: "integrantes",
     allAssigned: "Todos los miembros ya están asignados.",
+    editQuestions: "Editar enunciados",
+    editQuestionsHint:
+      "Puedes corregir el texto de las preguntas mientras el examen no se haya compartido.",
+    questionsLockedShared:
+      "Las preguntas ya no pueden modificarse porque este examen fue compartido con miembros del Workspace.",
+    saveQuestion: "Guardar",
+    savingQuestion: "Guardando…",
+    questionSaved: "Enunciado actualizado",
+    questionPromptLabel: "Enunciado de la pregunta {n}",
+    questionPromptRequired: "El enunciado no puede estar vacío.",
+    questionSaveError: "No se pudo guardar el enunciado",
   },
   flashcards: {
     title: "Flashcards",
@@ -1193,6 +1204,16 @@ export const en: LeafStrings<typeof es> = {
     memberOne: "member",
     memberOther: "members",
     allAssigned: "Every member is already assigned.",
+    editQuestions: "Edit prompts",
+    editQuestionsHint: "You can fix question wording while the exam has not been shared yet.",
+    questionsLockedShared:
+      "Questions can no longer be changed because this exam was shared with Workspace members.",
+    saveQuestion: "Save",
+    savingQuestion: "Saving…",
+    questionSaved: "Prompt updated",
+    questionPromptLabel: "Question {n} prompt",
+    questionPromptRequired: "The prompt cannot be empty.",
+    questionSaveError: "Could not save the prompt",
   },
   flashcards: {
     title: "Flashcards",

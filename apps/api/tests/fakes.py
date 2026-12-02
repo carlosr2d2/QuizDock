@@ -867,6 +867,7 @@ def make_exam(
     question_count: int = 8,
     credit_cost: int = 8,
     allow_pdf_download: bool = False,
+    has_been_shared: bool = False,
 ) -> Exam:
     exam = Exam(
         id=uuid4(),
@@ -880,6 +881,7 @@ def make_exam(
         generated_count=0,
         credit_cost=credit_cost,
         allow_pdf_download=allow_pdf_download,
+        has_been_shared=has_been_shared,
         created_at=utcnow(),
         updated_at=utcnow(),
     )

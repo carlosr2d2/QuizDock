@@ -39,6 +39,7 @@ from app.schemas.content import (
     ExamGenerateRequest,
     ExamRead,
     FlashcardGenerateRequest,
+    QuestionPromptUpdate,
     ProgressAttempt,
     KindAccuracyRead,
     MemberAssignmentProgress,
@@ -71,7 +72,7 @@ from app.services.llm import (
     polish_exam_text,
     present_exam_item,
 )
-from app.services.permissions import require_author
+from app.services.permissions import can_edit_exam_questions, require_author, require_edit_exam_questions
 from app.services.rag import RagService
 
 settings = get_settings()
@@ -204,6 +205,13 @@ class ExamService:
                     assignment_completed_count=completed,
                     can_assign=can_assign,
                     can_download_pdf=self._can_download_pdf(org, role, exam, assignment),
+                    can_edit_questions=can_edit_exam_questions(
+                        exam_owner_user_id=exam.owner_user_id,
+                        has_been_shared=bool(getattr(exam, "has_been_shared", False)),
+                        actor_id=user_id,
+                        role=role,
+                        exam_status=exam.status,
+                    ),
                 )
             )
         return items
@@ -266,6 +274,13 @@ class ExamService:
                 assignment_completed_count=completed,
                 can_assign=self._can_assign(org, role),
                 can_download_pdf=self._can_download_pdf(org, role, exam, assignment),
+                can_edit_questions=can_edit_exam_questions(
+                    exam_owner_user_id=exam.owner_user_id,
+                    has_been_shared=bool(getattr(exam, "has_been_shared", False)),
+                    actor_id=user_id,
+                    role=role,
+                    exam_status=exam.status,
+                ),
             ).model_dump(),
             questions=questions,
             attempts=attempts,
@@ -499,6 +514,7 @@ class ExamService:
             generated_count=0,
             credit_cost=cost,
             allow_pdf_download=payload.allow_pdf_download,
+            has_been_shared=False,
         )
         await self.repo.add(exam)
         await self.audit.record(
@@ -837,6 +853,8 @@ class ExamService:
                     status=AssignmentStatus.PENDING,
                 )
             )
+        # Freeze question edits once the exam has been distributed at least once.
+        exam.has_been_shared = True
         await self.audit.record(
             organization_id,
             AuditAction.EXAM_ASSIGNED,
@@ -970,6 +988,36 @@ class ExamService:
         exam.allow_pdf_download = enabled
         await self.session.commit()
         return await self.get_detail(exam_id, organization_id, user_id, role)
+
+    async def update_question_prompt(
+        self,
+        exam_id: UUID,
+        question_id: UUID,
+        organization_id: UUID,
+        actor_id: UUID,
+        role: MembershipRole,
+        payload: QuestionPromptUpdate,
+    ) -> ExamDetail:
+        exam = await self.get(exam_id, organization_id)
+        require_edit_exam_questions(
+            exam_owner_user_id=exam.owner_user_id,
+            has_been_shared=bool(getattr(exam, "has_been_shared", False)),
+            actor_id=actor_id,
+            role=role,
+            exam_status=exam.status,
+        )
+        question = next(
+            (item for item in (exam.questions or []) if item.id == question_id),
+            None,
+        )
+        if question is None:
+            raise NotFoundError("Question not found")
+        prompt = payload.prompt.strip()
+        if not prompt:
+            raise DomainError("El enunciado de la pregunta no puede estar vacío.", 400)
+        question.prompt = prompt
+        await self.session.commit()
+        return await self.get_detail(exam_id, organization_id, actor_id, role)
 
     async def _fail_exam(self, exam: Exam, message: str) -> None:
         exam.status = ExamStatus.FAILED

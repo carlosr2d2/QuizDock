@@ -21,6 +21,7 @@ import { Logo } from "@/components/layout/logo";
 import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { ApiError, apiFetch } from "@/lib/api";
+import { APPEALS_UI_ENABLED } from "@/lib/features";
 import { Loader, Skeleton, Spinner } from "@/components/ui/loader";
 import { useSyncUserLocale, useT } from "@/lib/i18n/provider";
 import { redirectToLogin, getOrgId, switchOrganization } from "@/lib/session";
@@ -69,7 +70,9 @@ export function Sidebar() {
         ...(canViewAudit ? [{ href: "/team/analytics", label: t("nav.analytics") }] : []),
         ...(canManage ? [{ href: "/team/groups", label: t("nav.groups") }] : []),
         ...(canManage ? [{ href: "/team/invite", label: t("nav.invite") }] : []),
-        ...(canViewAudit ? [{ href: "/team/appeals", label: t("nav.appeals") }] : []),
+        ...(APPEALS_UI_ENABLED && canViewAudit
+          ? [{ href: "/team/appeals", label: t("nav.appeals") }]
+          : []),
         ...(canViewAudit ? [{ href: "/team/audit", label: t("nav.audit") }] : []),
       ];
 
@@ -78,7 +81,9 @@ export function Sidebar() {
     ...(showAuthoring ? [{ href: "/documents", label: t("nav.documents"), icon: FileText }] : []),
     { href: "/exams", label: t("nav.exams"), icon: BookOpen },
     ...(showAuthoring ? [{ href: "/flashcards", label: t("nav.flashcards"), icon: Layers }] : []),
-    { href: "/appeals", label: t("nav.appeals"), icon: Scale },
+    ...(APPEALS_UI_ENABLED
+      ? [{ href: "/appeals", label: t("nav.appeals"), icon: Scale }]
+      : []),
     ...(isPersonal
       ? [{ href: "/team/new", label: t("nav.createTeam"), icon: Building2 }]
       : [

@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState } from "react";
 
+import { AppealsUiGate } from "@/components/appeals-ui-gate";
 import { PersonalWorkspaceHint } from "@/components/team/personal-workspace-hint";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -11,6 +12,7 @@ import { ErrorState } from "@/components/ui/error-state";
 import { PageLoader, Loader } from "@/components/ui/loader";
 import { surfaceListClass } from "@/components/ui/card";
 import { apiFetch } from "@/lib/api";
+import { APPEALS_UI_ENABLED } from "@/lib/features";
 import { useI18n } from "@/lib/i18n/provider";
 import { useTeamPage } from "@/lib/use-team-page";
 import { formatDateTime } from "@/lib/utils";
@@ -29,10 +31,11 @@ export default function TeamAppealsInboxPage() {
       apiFetch<Appeal[]>(
         `/api/v1/appeals?inbox=true${status ? `&status=${encodeURIComponent(status)}` : ""}`,
       ),
-    enabled: Boolean(snapshot) && !isPersonal && canView,
+    enabled: APPEALS_UI_ENABLED && Boolean(snapshot) && !isPersonal && canView,
   });
 
   return (
+    <AppealsUiGate>
     <div className="space-y-8">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">{t("appeals.inboxTitle")}</h1>
@@ -113,5 +116,6 @@ export default function TeamAppealsInboxPage() {
         <EmptyState title={t("appeals.inboxEmpty")} description={t("appeals.inboxEmptyBody")} />
       ) : null}
     </div>
+    </AppealsUiGate>
   );
 }
